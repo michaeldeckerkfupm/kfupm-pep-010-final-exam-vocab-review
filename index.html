@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17433f">
+  <meta name="description" content="Vocabulary practice for Reading Explorer 3 and Life Intermediate.">
+  <title>ENGL010 Final Exam Vocabulary Review</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/cards.js" defer></script>
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+  <header class="site-header">
+    <div class="width header-inner">
+      <h1 class="site-title"><a href="#" class="brand" id="home-link">ENGL010 Final Exam Vocabulary Review</a></h1>
+    </div>
+  </header>
+  <main class="width" id="main" tabindex="-1">
+    <section id="builder" aria-labelledby="builder-title">
+      <h2 id="builder-title" tabindex="-1">Choose units</h2>
+      <div class="workspace">
+        <div class="books" id="book-list"></div>
+        <aside class="panel deck-panel" aria-label="Selected units">
+          <div id="selection-count" class="selection-count" aria-live="polite"></div>
+          <div id="selection-list" class="selection-list"></div>
+          <button class="button primary full" id="start" type="button" disabled>Start review</button>
+          <button class="button quiet full" id="clear" type="button" hidden>Clear selection</button>
+          <details id="word-list" class="word-list" hidden>
+            <summary>Word list</summary>
+            <div id="selected-words" role="region" aria-label="Vocabulary by unit" tabindex="0"></div>
+          </details>
+        </aside>
+      </div>
+    </section>
+    <section id="practice" aria-label="Vocabulary practice" hidden>
+      <div class="practice-nav">
+        <a href="#" id="back" class="button quiet">Choose units</a>
+        <button type="button" class="button quiet" id="restart">Restart deck</button>
+      </div>
+      <p id="deck-description"></p>
+      <div class="review-progress">
+        <div><span id="remaining"></span><span id="known-count"></span></div>
+        <progress id="progress" aria-label="Cards cleared"></progress>
+      </div>
+      <div id="card" class="panel question-panel" hidden>
+        <div id="card-source" class="source-label"></div>
+        <p class="support">Complete the sentence.</p>
+        <h2 id="question" class="question" tabindex="-1"></h2>
+        <div id="options" class="options" role="group" aria-label="Answer choices"></div>
+        <p class="key-tip">Press 1–4 to answer.</p>
+      </div>
+      <div id="result" class="panel question-panel" hidden>
+        <div id="result-source" class="source-label"></div>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="completed-sentence"></p>
+        <p id="result-detail" hidden></p>
+        <p id="reference" class="support"></p>
+        <button id="next" type="button" class="button primary">Next card</button>
+      </div>
+      <div id="finished" class="panel question-panel completion" hidden>
+        <h2 id="finished-title" tabindex="-1">Deck complete</h2>
+        <p id="first-try"></p>
+        <div class="completion-actions">
+          <button type="button" class="button primary" id="review-all">Review again</button>
+          <a href="#" class="button secondary" id="finish-back">Choose units</a>
+        </div>
+      </div>
+    </section>
+    <footer id="storage-note" role="status" hidden></footer>
+  </main>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <form method="dialog">
+      <h2 id="reset-title">Restart this deck?</h2>
+      <p>This resets progress for this deck.</p>
+      <div class="dialog-actions">
+        <button type="submit" class="button secondary" value="cancel" autofocus>Cancel</button>
+        <button type="submit" class="button primary" value="restart">Restart</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript><p class="width">Enable JavaScript to review vocabulary.</p></noscript>
+</body>
+</html>
