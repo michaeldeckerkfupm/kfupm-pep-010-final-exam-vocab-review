@@ -208,7 +208,7 @@ function updateRoute(moveFocus = false) {
     updateSelection(false);
     if (moveFocus) {
       window.scrollTo(0, 0);
-      dom["builder-title"].focus({ preventScroll: true });
+      dom.builder.focus({ preventScroll: true });
     }
     return;
   }
@@ -338,7 +338,7 @@ dom.start.addEventListener("click", () => {
 dom.clear.addEventListener("click", () => {
   selection.clear();
   updateSelection();
-  dom["builder-title"].focus();
+  dom.builder.focus();
 });
 dom.next.addEventListener("click", () => {
   state.feedback = null;

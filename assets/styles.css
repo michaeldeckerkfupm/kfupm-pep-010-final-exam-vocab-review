@@ -31,7 +31,6 @@ main { padding-block: 24px; }
 .brand { color: inherit; text-decoration: none; }
 h2, p { margin-top: 0; }
 h2 { font-size: 1.25rem; }
-#builder-title { font-size: 1rem; line-height: 1.5; margin-bottom: 12px; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 260px); align-items: start; gap: 24px; }
 .books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
@@ -76,7 +75,7 @@ h2 { font-size: 1.25rem; }
 .full { width: 100%; }
 a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .brand:focus-visible { outline-color: #fff; }
-h2:focus, main:focus { outline: none; }
+h2:focus, main:focus, #builder:focus { outline: none; }
 #practice { max-width: 900px; margin-inline: auto; }
 .practice-nav, .review-progress > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .practice-nav { margin-bottom: 20px; }
