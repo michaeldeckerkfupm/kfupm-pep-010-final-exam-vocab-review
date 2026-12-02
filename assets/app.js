@@ -9,6 +9,7 @@ const sessionStorageFallback = new Map();
 const storagePrefix = "vocabulary-review:v1:";
 const savedSelection = readStorage("selection", []);
 let selection = new Set(Array.isArray(savedSelection) ? savedSelection.filter(id => unitOrder.includes(id)) : []);
+let cardLimit = null;
 let deck;
 let state;
 let displayedChoices = [];
@@ -47,6 +48,13 @@ function countLabel(amount, singular, plural = singular + "s") {
 
 function selectedUnits() {
   return unitOrder.filter(id => selection.has(id));
+}
+
+function reviewSelection(units) {
+  const total = units.reduce((sum, id) => sum + decks[id].length, 0);
+  const count = Math.min(cardLimit ?? total, total);
+  const key = units.join(",") + (count < total ? "&cards=" + count : "");
+  return { total, count, key };
 }
 
 function buildSelectors() {
@@ -104,7 +112,7 @@ function buildSelectors() {
 
 function updateSelection(save = true) {
   const units = selectedUnits();
-  const total = units.reduce((sum, id) => sum + decks[id].length, 0);
+  if (!units.length) cardLimit = null;
   for (const { inputs, count, all, none } of bookControls.values()) {
     let selected = 0;
     for (const [id, input] of inputs) {
@@ -115,17 +123,37 @@ function updateSelection(save = true) {
     all.disabled = selected === inputs.size;
     none.disabled = selected === 0;
   }
-  dom["selection-count"].replaceChildren(element("strong", "", countLabel(total, "card")),
-    document.createTextNode(" · " + countLabel(units.length, "unit")));
   dom["selection-list"].replaceChildren(...describeUnits(units).map(label => element("div", "", label)));
-  const saved = total > 0 ? readStorage("deck:" + units.join(","), null) : null;
-  const action = saved?.first && Object.keys(saved.first).length ? "Resume review" : "Start review";
-  dom.start.textContent = action;
-  dom.start.disabled = !total;
-  dom.clear.hidden = !total;
-  dom["word-list"].hidden = !total;
+  dom.clear.hidden = !units.length;
+  dom["word-list"].hidden = !units.length;
   if (dom["word-list"].open) renderWordList(units);
+  updateDeckSize(units);
   if (save) writeStorage("selection", units);
+}
+
+function updateDeckSize(units) {
+  const { total, count, key } = reviewSelection(units);
+  dom["selection-count"].replaceChildren(element("strong", "", countLabel(total, "card") + " available"),
+    document.createTextNode(" · " + countLabel(units.length, "unit")));
+  dom["deck-size"].hidden = total < 2;
+  for (const input of [dom["card-range"], dom["card-count"]]) {
+    input.max = Math.max(total, 1);
+    input.value = count || 1;
+  }
+  const saved = total ? readStorage("deck:" + key, null) : null;
+  dom.start.textContent = saved?.first && Object.keys(saved.first).length ? "Resume review" : "Start review";
+  dom.start.disabled = !total;
+}
+
+function changeCardLimit(event) {
+  const units = selectedUnits();
+  const { total } = reviewSelection(units);
+  const value = event.currentTarget.valueAsNumber;
+  if (Number.isFinite(value)) {
+    const count = Math.max(1, Math.round(value));
+    cardLimit = count < total ? count : null;
+  }
+  updateDeckSize(units);
 }
 
 function renderWordList(ids) {
@@ -161,9 +189,25 @@ function shuffled(list, seed) {
   return result;
 }
 
+function randomSeed() {
+  return Math.floor(Math.random() * 4294967296);
+}
+
+function sampleCardIds(cards, count, savedSample) {
+  const sample = Array.isArray(savedSample)
+    ? [...new Set(savedSample.filter(id => cards.has(id)))].slice(0, count)
+    : [];
+  if (sample.length < count) {
+    const retained = new Set(sample);
+    const available = [...cards.keys()].filter(id => !retained.has(id));
+    sample.push(...shuffled(available, randomSeed()).slice(0, count - sample.length));
+  }
+  return sample;
+}
+
 function freshState() {
   return {
-    queue: shuffled([...deck.cards.keys()], Math.floor(Math.random() * 4294967296)),
+    queue: shuffled([...deck.cards.keys()], randomSeed()),
     known: [], first: {}, misses: {}, feedback: null
   };
 }
@@ -189,18 +233,24 @@ function restoreState(raw) {
 }
 
 function saveState() {
-  writeStorage(deck.storageKey, state);
+  const saved = deck.sample ? { ...state, sample: deck.sample } : state;
+  writeStorage(deck.storageKey, saved);
 }
 
 function currentRoute() {
   const hash = location.hash;
-  if (!hash.startsWith("#deck=")) return [];
-  const requested = new Set(hash.slice(6).split(","));
-  return unitOrder.filter(id => requested.has(id));
+  if (!hash.startsWith("#deck=")) return { ids: [], limit: null };
+  const params = new URLSearchParams(hash.slice(1));
+  const requested = new Set(params.get("deck").split(","));
+  const count = Number(params.get("cards"));
+  return {
+    ids: unitOrder.filter(id => requested.has(id)),
+    limit: Number.isSafeInteger(count) && count > 0 ? count : null
+  };
 }
 
 function updateRoute(moveFocus = false) {
-  const ids = currentRoute();
+  const { ids, limit } = currentRoute();
   if (!ids.length) {
     deck = null;
     dom.builder.hidden = false;
@@ -213,13 +263,20 @@ function updateRoute(moveFocus = false) {
     return;
   }
   selection = new Set(ids);
+  cardLimit = limit;
   updateSelection();
-  const cards = ids.flatMap(id => decks[id]);
+  const { total, count, key } = reviewSelection(ids);
+  const storageKey = "deck:" + key;
+  const saved = readStorage(storageKey, null);
+  const available = new Map(ids.flatMap(id => decks[id].map(question => [question.id, question])));
+  const sample = count < total ? sampleCardIds(available, count, saved?.sample) : null;
   deck = {
-    cards: new Map(cards.map(question => [question.id, question])),
-    storageKey: "deck:" + ids.join(",")
+    cards: sample ? new Map(sample.map(id => [id, available.get(id)])) : available,
+    storageKey,
+    sample
   };
-  state = restoreState(readStorage(deck.storageKey, null));
+  state = restoreState(saved);
+  if (sample && JSON.stringify(sample) !== JSON.stringify(saved?.sample)) saveState();
   dom.builder.hidden = true;
   dom.practice.hidden = false;
   dom["deck-description"].textContent = describeUnits(ids).join(" / ");
@@ -332,8 +389,10 @@ function restartDeck() {
 dom["word-list"].addEventListener("toggle", () => {
   if (dom["word-list"].open) renderWordList(selectedUnits());
 });
+dom["card-range"].addEventListener("input", changeCardLimit);
+dom["card-count"].addEventListener("change", changeCardLimit);
 dom.start.addEventListener("click", () => {
-  if (selection.size) window.location.hash = "deck=" + selectedUnits().join(",");
+  if (selection.size) window.location.hash = "deck=" + reviewSelection(selectedUnits()).key;
 });
 dom.clear.addEventListener("click", () => {
   selection.clear();

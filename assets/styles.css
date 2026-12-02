@@ -58,6 +58,10 @@ h2 { font-size: 1.25rem; }
 .selection-list { margin: 0 0 16px; font-size: .82rem; line-height: 1.46; color: var(--soft); overflow-wrap: anywhere; }
 .selection-list:empty { display: none; }
 .selection-list div + div { margin-top: 5px; }
+.deck-size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin-bottom: 12px; }
+.deck-size label { font-size: .875rem; font-weight: 650; }
+#card-count { width: 5rem; min-height: 36px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--control-border); border-radius: 8px; padding: 5px 6px; }
+#card-range { grid-column: 1 / -1; width: 100%; min-height: 34px; margin: 0; accent-color: var(--accent); }
 .word-list { margin-top: 10px; font-size: .85rem; color: var(--soft); }
 .word-list summary { display: list-item; cursor: pointer; min-height: 44px; align-content: center; color: var(--accent-dark); font-weight: 650; }
 #selected-words { max-height: min(250px, 48vh); overflow: auto; padding: 0 9px 0 1px; }
