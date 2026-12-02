@@ -221,8 +221,10 @@ function restoreState(raw) {
   }
   const first = {};
   const misses = {};
-  for (const [id, question] of deck.cards) {
-    if (question.choices.some(option => option.id === raw.first?.[id])) first[id] = raw.first[id];
+  for (const id of deck.cards.keys()) {
+    // Earlier incorrect answers still count if their distractors have been replaced.
+    const firstAnswer = raw.first?.[id];
+    if (typeof firstAnswer === "string" && firstAnswer) first[id] = firstAnswer;
     if (Number.isSafeInteger(raw.misses?.[id]) && raw.misses[id] > 0) misses[id] = raw.misses[id];
   }
   const response = raw.feedback;
