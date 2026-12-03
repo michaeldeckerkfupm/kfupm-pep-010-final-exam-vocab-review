@@ -305,7 +305,7 @@ function fillSentence(node, stem, answer = "") {
   node.replaceChildren(document.createTextNode(before), gap, document.createTextNode(after));
 }
 
-function renderPractice(moveFocus) {
+function renderPractice(moveFocus, reviewAnswer = false) {
   const total = deck.cards.size;
   const known = state.known.length;
   dom.remaining.textContent = countLabel(state.queue.length, "card") + " remaining";
@@ -313,17 +313,36 @@ function renderPractice(moveFocus) {
   dom.progress.max = total;
   dom.progress.value = known;
   dom.restart.disabled = !Object.keys(state.first).length;
+  const panel = dom["question-panel"];
+  panel.hidden = true;
+  delete panel.dataset.outcome;
   dom.card.hidden = true;
   dom.result.hidden = true;
+  dom["answer-actions"].hidden = true;
   dom.finished.hidden = true;
   displayedChoices = [];
 
+  const question = deck.cards.get(state.feedback?.id ?? state.queue[0]);
+  if (!question) {
+    const firstCorrect = [...deck.cards.values()].filter(item => state.first[item.id] === item.key).length;
+    dom["first-try"].textContent = `${firstCorrect} of ${total} correct on the first try.`;
+    dom.finished.hidden = false;
+    if (moveFocus) dom["finished-title"].focus();
+    return;
+  }
+
+  panel.hidden = false;
+  const right = question.choices.find(option => option.id === question.key);
   if (state.feedback) {
-    const question = deck.cards.get(state.feedback.id);
-    const right = question.choices.find(option => option.id === question.key);
+    dom["review-question"].textContent = reviewAnswer ? "Show feedback" : "Go back";
+    dom.next.textContent = state.queue.length ? "Next card" : "See results";
+    dom["answer-actions"].hidden = false;
+  }
+
+  if (state.feedback && !reviewAnswer) {
     const picked = question.choices.find(option => option.id === state.feedback.answer);
     const isRight = right.id === picked.id;
-    dom.result.dataset.outcome = isRight ? "correct" : "missed";
+    panel.dataset.outcome = isRight ? "correct" : "missed";
     dom["result-source"].textContent = sourceLabel(question);
     dom["result-title"].textContent = isRight ? "Correct" : "Incorrect";
     fillSentence(dom["completed-sentence"], question.stem, right.text);
@@ -334,30 +353,26 @@ function renderPractice(moveFocus) {
     dom.reference.textContent = question.connection
       ? `${question.connection} See ${readingRef}.`
       : `Textbook: ${question.term} · ${readingRef}`;
-    dom.next.textContent = state.queue.length ? "Next card" : "See results";
     dom.result.hidden = false;
     if (moveFocus) dom["result-title"].focus();
     return;
   }
 
-  const question = deck.cards.get(state.queue[0]);
-  if (!question) {
-    const firstCorrect = [...deck.cards.values()].filter(item => state.first[item.id] === item.key).length;
-    dom["first-try"].textContent = `${firstCorrect} of ${total} correct on the first try.`;
-    dom.finished.hidden = false;
-    if (moveFocus) dom["finished-title"].focus();
-    return;
-  }
-
-  const misses = state.misses[question.id] || 0;
-  const right = question.choices.find(option => option.id === question.key);
-  displayedChoices = shuffled(question.choices.filter(option => option.id !== question.key), question.seed + misses);
-  displayedChoices.splice((question.slot + misses) % 4, 0, right);
+  const reviewing = Boolean(state.feedback);
+  // A missed answer already advanced the shuffle counter for the next attempt.
+  const justMissed = reviewing && state.feedback.answer !== question.key;
+  const misses = (state.misses[question.id] ?? 0) - Number(justMissed);
+  const choices = shuffled(question.choices.filter(option => option.id !== question.key), question.seed + misses);
+  choices.splice((question.slot + misses) % 4, 0, right);
+  if (!reviewing) displayedChoices = choices;
   dom["card-source"].textContent = sourceLabel(question);
+  dom["card-instruction"].textContent = reviewing ? "Answer recorded." : "Complete the sentence.";
+  dom["answer-tip"].hidden = reviewing;
   fillSentence(dom.question, question.stem);
-  dom.options.replaceChildren(...displayedChoices.map((option, index) => {
+  dom.options.replaceChildren(...choices.map((option, index) => {
     const button = element("button", "option");
     button.type = "button";
+    button.disabled = reviewing;
     button.append(element("span", "option-label", "ABCD"[index]), element("span", "", option.text));
     button.addEventListener("click", () => answer(option.id));
     return button;
@@ -400,6 +415,9 @@ dom.clear.addEventListener("click", () => {
   selection.clear();
   updateSelection();
   dom.builder.focus();
+});
+dom["review-question"].addEventListener("click", () => {
+  if (state?.feedback) renderPractice(true, dom.card.hidden);
 });
 dom.next.addEventListener("click", () => {
   state.feedback = null;
