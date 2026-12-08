@@ -328,7 +328,10 @@ function fillSentence(node, stem, answer = "") {
   node.replaceChildren(document.createTextNode(before), gap, document.createTextNode(after));
 }
 
+let cardFlip;
+
 function renderPractice(moveFocus, reviewAnswer = false) {
+  cardFlip?.cancel();
   const total = deck.cards.size;
   const known = state.known.length;
   dom.remaining.textContent = countLabel(state.queue.length, "card") + " remaining";
@@ -364,27 +367,26 @@ function renderPractice(moveFocus, reviewAnswer = false) {
     dom["answer-actions"].hidden = false;
   }
 
-  if (state.feedback && !reviewAnswer) {
-    const picked = question.choices.find(option => option.id === state.feedback.answer);
-    const isRight = right.id === picked.id;
-    panel.dataset.outcome = isRight ? "correct" : "missed";
-    dom["result-source"].textContent = source;
-    dom["result-title"].textContent = isRight ? "Correct" : "Incorrect";
-    fillSentence(dom["completed-sentence"], question.stem, right.text);
-    dom["result-detail"].hidden = isRight;
-    dom["result-detail"].textContent = isRight ? "" : `You chose “${picked.text}”.`;
-    const pageLabel = /[,–]/.test(question.page) ? "pp." : "p.";
-    const readingRef = `${pageLabel} ${question.page}`;
-    dom.reference.textContent = question.connection
-      ? `${question.connection} See ${readingRef}.`
-      : `Textbook: ${question.term} · ${readingRef}`;
-    dom.result.hidden = false;
-    if (moveFocus) dom["result-title"].focus();
-    return;
-  }
-
   const pickedId = state.feedback?.answer;
   const reviewing = Boolean(state.feedback);
+  const showResult = reviewing && !reviewAnswer;
+  const isRight = pickedId === right.id;
+  if (showResult) panel.dataset.outcome = isRight ? "correct" : "missed";
+  // Lay out both faces so the same card and its controls keep their positions as it turns.
+  dom["result-source"].textContent = source;
+  dom["result-title"].textContent = isRight ? "Correct" : "Incorrect";
+  fillSentence(dom["completed-sentence"], question.stem, right.text);
+  dom["result-detail"].replaceChildren(...question.choices.filter(option => option.id !== right.id).map(option => {
+    const detail = element("span", "result-choice-detail", `You chose “${option.text}”.`);
+    detail.hidden = option.id !== pickedId;
+    return detail;
+  }));
+  const pageLabel = /[,–]/.test(question.page) ? "pp." : "p.";
+  const readingRef = `${pageLabel} ${question.page}`;
+  dom.reference.textContent = question.connection
+    ? `${question.connection} See ${readingRef}.`
+    : `Textbook: ${question.term} · ${readingRef}`;
+
   // A missed answer already advanced the shuffle counter for the next attempt.
   const justMissed = reviewing && pickedId !== question.key;
   const misses = (state.misses[question.id] ?? 0) - Number(justMissed);
@@ -393,13 +395,15 @@ function renderPractice(moveFocus, reviewAnswer = false) {
   if (!reviewing) displayedChoices = choices;
   dom["card-source"].textContent = source;
   dom["card-instruction"].textContent = reviewing ? "Answer recorded." : "Complete the sentence.";
-  dom["answer-tip"].hidden = reviewing;
+  dom["answer-tip"].toggleAttribute("data-review", reviewing);
   fillSentence(dom.question, question.stem);
   dom.options.replaceChildren(...choices.map((option, index) => {
     const button = element("button", "option");
     button.type = "button";
     button.disabled = reviewing;
-    const content = element("span", "", option.text);
+    const content = element("span", "option-content");
+    const feedback = element("span", "option-feedback");
+    content.append(element("span", "", option.text), feedback);
     if (reviewing) {
       const isCorrect = option.id === question.key;
       const isPicked = option.id === pickedId;
@@ -408,7 +412,7 @@ function renderPractice(moveFocus, reviewAnswer = false) {
       if (isPicked) labels.push("Your answer");
       if (labels.length) {
         button.dataset.review = isCorrect ? "correct" : "missed";
-        content.append(element("span", "option-feedback", labels.join(" · ")));
+        feedback.append(element("span", "", labels.join(" · ")));
       }
     } else {
       button.addEventListener("click", () => answer(option.id));
@@ -416,8 +420,19 @@ function renderPractice(moveFocus, reviewAnswer = false) {
     button.append(element("span", "option-label", "ABCD"[index]), content);
     return button;
   }));
-  dom.card.hidden = false;
-  if (moveFocus) dom.question.focus();
+  dom.card.hidden = showResult;
+  dom.result.hidden = !showResult;
+  if (moveFocus) (showResult ? dom["result-title"] : dom.question).focus();
+}
+
+function flipCard(showQuestion = false) {
+  renderPractice(true, showQuestion);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const angle = showQuestion ? -11 : 11;
+  cardFlip = dom["card-faces"].animate?.([
+    { transform: `perspective(1600px) rotateY(${angle}deg)` },
+    { transform: "perspective(1600px) rotateY(0deg)" }
+  ], { duration: 150, easing: "ease-out" });
 }
 
 function answer(optionId) {
@@ -437,7 +452,7 @@ function answer(optionId) {
   }
   state.feedback = { id, answer: optionId };
   saveState();
-  renderPractice(true);
+  flipCard();
 }
 
 function restartDeck() {
@@ -465,7 +480,7 @@ dom.clear.addEventListener("click", () => {
   dom.builder.focus();
 });
 dom["review-question"].addEventListener("click", () => {
-  if (state?.feedback) renderPractice(true, dom.card.hidden);
+  if (state?.feedback) flipCard(dom.card.hidden);
 });
 dom.next.addEventListener("click", () => {
   state.feedback = null;

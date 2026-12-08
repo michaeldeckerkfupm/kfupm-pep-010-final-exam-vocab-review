@@ -55,20 +55,22 @@
         <div><span id="remaining"></span><span id="known-count"></span></div>
         <progress id="progress" aria-label="Cards cleared"></progress>
       </div>
-      <div id="question-panel" class="panel question-panel" hidden>
-        <div id="card" hidden>
-          <div id="card-source" class="source-label"></div>
-          <p id="card-instruction" class="support">Complete the sentence.</p>
-          <h2 id="question" class="question" tabindex="-1"></h2>
-          <div id="options" class="options" role="group" aria-label="Answer choices"></div>
-          <p id="answer-tip" class="key-tip">Press 1–4 to answer.</p>
-        </div>
-        <div id="result" hidden>
-          <div id="result-source" class="source-label"></div>
-          <h2 id="result-title" tabindex="-1"></h2>
-          <p id="completed-sentence"></p>
-          <p id="result-detail" hidden></p>
-          <p id="reference" class="support"></p>
+      <div id="question-panel" hidden>
+        <div id="card-faces" class="panel question-panel card-faces">
+          <div id="card" class="card-face" hidden>
+            <div id="card-source" class="source-label"></div>
+            <p id="card-instruction" class="support">Complete the sentence.</p>
+            <h2 id="question" class="question" tabindex="-1"></h2>
+            <div id="options" class="options" role="group" aria-label="Answer choices"></div>
+            <p id="answer-tip" class="key-tip">Press 1–4 to answer.</p>
+          </div>
+          <div id="result" class="card-face" hidden>
+            <div id="result-source" class="source-label"></div>
+            <h2 id="result-title" tabindex="-1"></h2>
+            <p id="completed-sentence"></p>
+            <p id="result-detail"></p>
+            <p id="reference" class="support"></p>
+          </div>
         </div>
         <div id="answer-actions" class="answer-actions" hidden>
           <button id="review-question" type="button" class="button secondary">Go back</button>
