@@ -97,7 +97,10 @@ progress { display: block; width: 100%; height: 10px; margin-top: 8px; accent-co
 .option:hover:not(:disabled) { border-color: var(--accent); background: var(--hover); }
 .option:disabled { color: #525d58; background: #f0f2f1; border-color: #ccd3cf; cursor: default; }
 .option:disabled .option-label { color: inherit; }
+.option:disabled[data-review="correct"] { color: var(--success); background: var(--selected); border-color: currentColor; }
+.option:disabled[data-review="missed"] { color: var(--error); background: #fff0f0; border-color: currentColor; }
 .option-label { flex: none; display: inline-grid; place-items: center; min-width: 27px; height: 26px; color: var(--accent-dark); border: 1px solid currentColor; border-radius: 6px; font-size: .8125rem; font-weight: 700; }
+.option-feedback { display: block; margin-top: 2px; font-size: .8125rem; font-weight: 700; }
 .key-tip, .support { color: var(--soft); font-size: .83rem; }
 .key-tip { margin: 14px 0 0; }
 #question-panel[data-outcome="correct"] { border-color: var(--success); }

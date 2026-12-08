@@ -358,9 +358,10 @@ function renderPractice(moveFocus, reviewAnswer = false) {
     return;
   }
 
+  const pickedId = state.feedback?.answer;
   const reviewing = Boolean(state.feedback);
   // A missed answer already advanced the shuffle counter for the next attempt.
-  const justMissed = reviewing && state.feedback.answer !== question.key;
+  const justMissed = reviewing && pickedId !== question.key;
   const misses = (state.misses[question.id] ?? 0) - Number(justMissed);
   const choices = shuffled(question.choices.filter(option => option.id !== question.key), question.seed + misses);
   choices.splice((question.slot + misses) % 4, 0, right);
@@ -373,8 +374,21 @@ function renderPractice(moveFocus, reviewAnswer = false) {
     const button = element("button", "option");
     button.type = "button";
     button.disabled = reviewing;
-    button.append(element("span", "option-label", "ABCD"[index]), element("span", "", option.text));
-    button.addEventListener("click", () => answer(option.id));
+    const content = element("span", "", option.text);
+    if (reviewing) {
+      const isCorrect = option.id === question.key;
+      const isPicked = option.id === pickedId;
+      const labels = [];
+      if (isCorrect) labels.push("Correct answer");
+      if (isPicked) labels.push("Your answer");
+      if (labels.length) {
+        button.dataset.review = isCorrect ? "correct" : "missed";
+        content.append(element("span", "option-feedback", labels.join(" · ")));
+      }
+    } else {
+      button.addEventListener("click", () => answer(option.id));
+    }
+    button.append(element("span", "option-label", "ABCD"[index]), content);
     return button;
   }));
   dom.card.hidden = false;
