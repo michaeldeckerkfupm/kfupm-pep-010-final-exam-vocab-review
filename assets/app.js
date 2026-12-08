@@ -1,6 +1,7 @@
 "use strict";
 
 const { books, decks } = window.VOCABULARY;
+const extraItems = window.VOCABULARY_EXTRAS ?? {};
 const dom = Object.fromEntries(
   [...document.querySelectorAll("[id]")].map(element => [element.id, element])
 );
@@ -10,6 +11,8 @@ const storagePrefix = "vocabulary-review:v1:";
 const savedSelection = readStorage("selection", []);
 let selection = new Set(Array.isArray(savedSelection) ? savedSelection.filter(id => unitOrder.includes(id)) : []);
 let cardLimit = null;
+const extraQuestionsControl = dom["extra-questions"];
+extraQuestionsControl.checked = readStorage("extra-questions", true) === true;
 let deck;
 let state;
 let displayedChoices = [];
@@ -53,7 +56,8 @@ function selectedUnits() {
 function reviewSelection(units) {
   const total = units.reduce((sum, id) => sum + decks[id].length, 0);
   const count = Math.min(cardLimit ?? total, total);
-  const key = units.join(",") + (count < total ? "&cards=" + count : "");
+  const key = units.join(",") + (count < total ? "&cards=" + count : "")
+    + (extraQuestionsControl.checked ? "&extras=1" : "");
   return { total, count, key };
 }
 
@@ -212,8 +216,22 @@ function freshState() {
   };
 }
 
+function addExtraCard(original) {
+  const item = extraItems[original.id];
+  if (!item) return null;
+  const id = original.id + "-extra";
+  deck.cards.set(id, { ...original, ...item, id, slot: (original.slot + 2) % 4, seed: original.seed ^ 0x5bd1e995 });
+  return id;
+}
+
 function restoreState(raw) {
   if (!raw || !Array.isArray(raw.known) || !Array.isArray(raw.queue)) return freshState();
+  if (deck.extras) {
+    for (const original of deck.originals.values()) {
+      const misses = raw.misses?.[original.id];
+      if (Number.isSafeInteger(misses) && misses > 0) addExtraCard(original);
+    }
+  }
   const known = new Set(raw.known.filter(id => deck.cards.has(id)));
   const queue = new Set(raw.queue.filter(id => deck.cards.has(id) && !known.has(id)));
   for (const id of deck.cards.keys()) {
@@ -247,12 +265,13 @@ function currentRoute() {
   const count = Number(params.get("cards"));
   return {
     ids: unitOrder.filter(id => requested.has(id)),
-    limit: Number.isSafeInteger(count) && count > 0 ? count : null
+    limit: Number.isSafeInteger(count) && count > 0 ? count : null,
+    extras: params.get("extras") === "1"
   };
 }
 
 function updateRoute(moveFocus = false) {
-  const { ids, limit } = currentRoute();
+  const { ids, limit, extras } = currentRoute();
   if (!ids.length) {
     deck = null;
     dom.builder.hidden = false;
@@ -266,14 +285,18 @@ function updateRoute(moveFocus = false) {
   }
   selection = new Set(ids);
   cardLimit = limit;
+  extraQuestionsControl.checked = extras;
   updateSelection();
   const { total, count, key } = reviewSelection(ids);
   const storageKey = "deck:" + key;
   const saved = readStorage(storageKey, null);
   const available = new Map(ids.flatMap(id => decks[id].map(question => [question.id, question])));
   const sample = count < total ? sampleCardIds(available, count, saved?.sample) : null;
+  const originals = sample ? new Map(sample.map(id => [id, available.get(id)])) : available;
   deck = {
-    cards: sample ? new Map(sample.map(id => [id, available.get(id)])) : available,
+    originals,
+    cards: new Map(originals),
+    extras,
     storageKey,
     sample
   };
@@ -324,8 +347,9 @@ function renderPractice(moveFocus, reviewAnswer = false) {
 
   const question = deck.cards.get(state.feedback?.id ?? state.queue[0]);
   if (!question) {
-    const firstCorrect = [...deck.cards.values()].filter(item => state.first[item.id] === item.key).length;
-    dom["first-try"].textContent = `${firstCorrect} of ${total} correct on the first try.`;
+    const firstCorrect = [...deck.originals.values()].filter(item => state.first[item.id] === item.key).length;
+    const startingCount = deck.extras ? countLabel(deck.originals.size, "original card") : deck.originals.size;
+    dom["first-try"].textContent = `${firstCorrect} of ${startingCount} correct on the first try.`;
     dom.finished.hidden = false;
     if (moveFocus) dom["finished-title"].focus();
     return;
@@ -333,6 +357,7 @@ function renderPractice(moveFocus, reviewAnswer = false) {
 
   panel.hidden = false;
   const right = question.choices.find(option => option.id === question.key);
+  const source = sourceLabel(question) + (deck.originals.has(question.id) ? "" : " · Extra practice");
   if (state.feedback) {
     dom["review-question"].textContent = reviewAnswer ? "Show feedback" : "Go back";
     dom.next.textContent = state.queue.length ? "Next card" : "See results";
@@ -343,7 +368,7 @@ function renderPractice(moveFocus, reviewAnswer = false) {
     const picked = question.choices.find(option => option.id === state.feedback.answer);
     const isRight = right.id === picked.id;
     panel.dataset.outcome = isRight ? "correct" : "missed";
-    dom["result-source"].textContent = sourceLabel(question);
+    dom["result-source"].textContent = source;
     dom["result-title"].textContent = isRight ? "Correct" : "Incorrect";
     fillSentence(dom["completed-sentence"], question.stem, right.text);
     dom["result-detail"].hidden = isRight;
@@ -366,7 +391,7 @@ function renderPractice(moveFocus, reviewAnswer = false) {
   const choices = shuffled(question.choices.filter(option => option.id !== question.key), question.seed + misses);
   choices.splice((question.slot + misses) % 4, 0, right);
   if (!reviewing) displayedChoices = choices;
-  dom["card-source"].textContent = sourceLabel(question);
+  dom["card-source"].textContent = source;
   dom["card-instruction"].textContent = reviewing ? "Answer recorded." : "Complete the sentence.";
   dom["answer-tip"].hidden = reviewing;
   fillSentence(dom.question, question.stem);
@@ -405,6 +430,10 @@ function answer(optionId) {
   } else {
     state.misses[id] = (state.misses[id] || 0) + 1;
     state.queue.push(id);
+    if (deck.extras && state.misses[id] === 1 && deck.originals.has(id)) {
+      const extraId = addExtraCard(question);
+      if (extraId) state.queue.push(extraId);
+    }
   }
   state.feedback = { id, answer: optionId };
   saveState();
@@ -412,6 +441,7 @@ function answer(optionId) {
 }
 
 function restartDeck() {
+  deck.cards = new Map(deck.originals);
   state = freshState();
   saveState();
   renderPractice(true);
@@ -422,6 +452,10 @@ dom["word-list"].addEventListener("toggle", () => {
 });
 dom["card-range"].addEventListener("input", changeCardLimit);
 dom["card-count"].addEventListener("change", changeCardLimit);
+extraQuestionsControl.addEventListener("change", () => {
+  writeStorage("extra-questions", extraQuestionsControl.checked);
+  updateDeckSize(selectedUnits());
+});
 dom.start.addEventListener("click", () => {
   if (selection.size) window.location.hash = "deck=" + reviewSelection(selectedUnits()).key;
 });

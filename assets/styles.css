@@ -61,6 +61,8 @@ h2 { font-size: 1.25rem; }
 .selection-list div + div { margin-top: 5px; }
 .deck-size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin-bottom: 12px; }
 .deck-size label { font-size: .875rem; font-weight: 650; }
+.extra-questions { display: flex; align-items: center; gap: 8px; font-size: .875rem; font-weight: 650; cursor: pointer; }
+#extra-questions-help { margin: 4px 0 12px; }
 #card-count { width: 5rem; min-height: 36px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--control-border); border-radius: 8px; padding: 5px 6px; }
 #card-range { grid-column: 1 / -1; width: 100%; min-height: 34px; margin: 0; accent-color: var(--accent); }
 .word-list { margin-top: 10px; font-size: .85rem; color: var(--soft); }
